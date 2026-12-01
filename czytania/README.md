@@ -46,6 +46,8 @@ które publikują je mniej więcej na rok naprzód.
 
 ### Jednorazowe przygotowanie
 
+Polecenia z tej sekcji uruchamiaj w katalogu `czytania/`.
+
 Potrzebujesz:
 
 - **Connect IQ SDK.** [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)
