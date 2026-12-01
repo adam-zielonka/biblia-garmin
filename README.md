@@ -25,10 +25,16 @@ pola to obudowa zegarka i obramowanie okienka w prawym górnym rogu.
   - **BACK** wraca do menu;
   - w okienku w prawym górnym rogu jest numer czytania i postęp w procentach.
 
-Wiersze mają pełną szerokość ekranu. U góry część wiersza chowa się pod
-obramowaniem okienka, a na dole w ściętych rogach. Przesunięcie o trzy wiersze
-sprawia, że każdy wiersz przechodzi przez środek ekranu, gdzie widać go w
-całości. Refren psalmu i aklamacja mają kreskę z lewej strony.
+Na początku czytania u góry ekranu stoi tytuł na czarnym pasku, który łączy się
+z czarnym kołem okienka, a pod nim sygnatura. Nagłówek jest złamany na krótsze
+wiersze, które mieszczą się obok okienka. Tekst pod nim ma pełną szerokość
+ekranu. U góry część wiersza chowa się pod obramowaniem okienka, a na dole w
+ściętych rogach. Przesunięcie o trzy wiersze sprawia, że każdy wiersz
+przechodzi przez środek ekranu, gdzie widać go w całości.
+
+Akapity rozdziela pusty wiersz, tak jak na stronie z czytaniami. W psalmach
+pusty wiersz rozdziela strofy, a refren i aklamacja mają kreskę z lewej
+strony.
 
 ## Czytania na kolejny rok
 
@@ -118,6 +124,10 @@ nowe czytania, w obu poleceniach tę samą.
 - **Zasoby.** Kompilator Connect IQ przyjmuje najwyżej 254 zasoby JSON, a
   widżet ma 64 KB pamięci (podgląd 32 KB). Dlatego:
   - wiersze są zapisane w blokach po 32 i pakowane po kilka KB;
+  - zestaw czytań dnia (tytuły, sygnatury, położenie tekstów) jest jednym
+    napisem, który zegarek rozkłada dopiero dla wybranego dnia. Zagnieżdżone
+    tablice JSON zajmowały na zegarku kilka razy więcej pamięci niż plik i
+    widżet kończył się błędem braku pamięci;
   - spis roku ma dla każdego dnia jedną liczbę: numer zestawu czytań i numer
     nazwy dnia;
   - zegarek trzyma w pamięci tylko kilka bloków tekstu.

@@ -4,9 +4,10 @@ import Toybox.WatchUi;
 //! Menu dnia: nazwa dnia, czytania (albo Msze, gdy jest ich kilka)
 //! i przejście do sąsiednich dni.
 //!
-//! Zestaw czytań: [sygnatury, grupy],
+//! Zestaw czytań po rozłożeniu: [sygnatury, grupy],
 //! grupa: [nazwa Mszy albo "", czytania],
-//! czytanie: [numer tytułu w Pages.TITLES, sygnatura, paczka, blok, liczba wierszy].
+//! czytanie: [numer tytułu w Pages.TITLES, sygnatura, paczka, blok, liczba wierszy,
+//!            liczba wierszy nagłówka].
 module DayMenu {
     const INFO = -1;
     const NEXT_DAY = -2;
@@ -14,10 +15,43 @@ module DayMenu {
     const GROUP = 1000;            // identyfikator grupy: GROUP + numer
                                    // identyfikator czytania: grupa * 100 + numer
 
+    //! Zestaw czytań dnia. W zasobie każdy zestaw jest jednym napisem
+    //! (tools/build_data.py, encode_set), bo zagnieżdżone tablice JSON zajmują
+    //! na zegarku za dużo pamięci. Rozkładamy tylko zestaw wybranego dnia.
     function loadSet(entry as Number) as Array {
         var s = entry / Data.NAME_BASE;
-        var part = WatchUi.loadResource(Pages.SETS[s / Pages.SETS_PER_PART] as ResourceId) as Array;
-        return part[s % Pages.SETS_PER_PART] as Array;
+        var text = (WatchUi.loadResource(Pages.SETS[s / Pages.SETS_PER_PART] as ResourceId) as Array)
+                   [s % Pages.SETS_PER_PART] as String;
+        var parts = split(text, "#");
+        var groups = [];
+        for (var g = 1; g < parts.size(); g++) {
+            var fields = split(parts[g] as String, "|");
+            var items = [];
+            for (var i = 1; i < fields.size(); i++) {
+                var f = split(fields[i] as String, ";");
+                var ref = f[5] as String;
+                for (var k = 6; k < f.size(); k++) {
+                    ref += ";" + f[k];               // średnik w samej sygnaturze
+                }
+                items.add([(f[0] as String).toNumber(), ref, (f[1] as String).toNumber(),
+                           (f[2] as String).toNumber(), (f[3] as String).toNumber(),
+                           (f[4] as String).toNumber()]);
+            }
+            groups.add([fields[0], items]);
+        }
+        return [parts[0], groups];
+    }
+
+    function split(text as String, sep as String) as Array<String> {
+        var out = [] as Array<String>;
+        var i = text.find(sep);
+        while (i != null) {
+            out.add(text.substring(0, i) as String);
+            text = text.substring(i + 1, text.length()) as String;
+            i = text.find(sep);
+        }
+        out.add(text);
+        return out;
     }
 
     function create(ymd as Number) as [WatchUi.Views, WatchUi.InputDelegates] {

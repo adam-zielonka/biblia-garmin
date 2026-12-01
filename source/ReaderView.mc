@@ -4,12 +4,15 @@ import Toybox.WatchUi;
 
 //! Tekst czytania przewijany wiersz po wierszu.
 //!
-//! Wiersze są złamane już przy budowaniu (tools/build_data.py) na całą
-//! szerokość ekranu. U góry część wiersza chowa się pod obramowaniem okienka,
-//! a na dole w ściętych rogach, ale każde naciśnięcie przesuwa tekst o trzy
-//! wiersze, więc każdy wiersz przechodzi przez środek ekranu, gdzie widać go
-//! w całości. Znak na początku wiersza wybiera styl: "^" tytuł (odwrócone
-//! kolory), "@" refren (kreska z lewej), "~" wcięcie.
+//! Wiersze są złamane już przy budowaniu (tools/build_data.py). Pierwsze
+//! wiersze to nagłówek (tytuł i sygnatura): na początku stoi on u góry ekranu,
+//! złamany na krótsze wiersze, które mieszczą się obok okienka. Tekst pod nim
+//! ma pełną szerokość ekranu. U góry część wiersza chowa się pod obramowaniem
+//! okienka, a na dole w ściętych rogach, ale każde naciśnięcie przesuwa tekst
+//! o trzy wiersze, więc każdy wiersz przechodzi przez środek ekranu, gdzie
+//! widać go w całości. Znak na początku wiersza wybiera styl: "^" tytuł
+//! (biały na czarnym pasku, który łączy się z czarnym kołem okienka),
+//! "@" refren (kreska z lewej), "~" wcięcie.
 //!
 //! Tekst jest zapisany w blokach po Pages.BLOCK_LINES wierszy, a bloki w
 //! paczkach (zasobach JSON). W pamięci trzymamy tylko kilka bloków.
@@ -17,6 +20,7 @@ class ReaderView extends WatchUi.View {
     private const FG = Graphics.COLOR_BLACK;
     private const BG = Graphics.COLOR_WHITE;
     private const FONT = Graphics.FONT_TINY;
+    private const SCREEN_W = 163;
     private const SCREEN_H = 156;
 
     private var _items as Array;     // czytania z jednej grupy
@@ -34,8 +38,24 @@ class ReaderView extends WatchUi.View {
         return (_items[_item] as Array)[4] as Number;
     }
 
+    private function headerCount() as Number {
+        return (_items[_item] as Array)[5] as Number;
+    }
+
+    //! y pierwszego wiersza tekstu pod nagłówkiem, przed przewinięciem.
+    private function bodyTop() as Number {
+        var top = Pages.HEADER_Y0 + headerCount() * Pages.LINE_H + Pages.HEADER_GAP;
+        return top > Pages.TOP0 ? top : Pages.TOP0;
+    }
+
+    //! y wiersza i przed przewinięciem.
+    private function lineY(i as Number) as Number {
+        var h = headerCount();
+        return i < h ? Pages.HEADER_Y0 + i * Pages.LINE_H : bodyTop() + (i - h) * Pages.LINE_H;
+    }
+
     private function maxScroll() as Number {
-        var end = Pages.TOP0 + (lineCount() - 1) * Pages.LINE_H - Pages.END_Y;
+        var end = lineY(lineCount() - 1) - Pages.END_Y;
         return end > 0 ? end : 0;
     }
 
@@ -115,26 +135,35 @@ class ReaderView extends WatchUi.View {
         dc.setColor(FG, BG);
         dc.clear();
         var n = lineCount();
-        var first = (_scroll - Pages.TOP0) / Pages.LINE_H - 1;
-        if (first < 0) {
-            first = 0;
+        var h = headerCount();
+        for (var i = 0; i < h && i < n; i++) {
+            var y = lineY(i) - _scroll;
+            if (y > -Pages.LINE_H && y < SCREEN_H) {
+                drawLine(dc, y, i, line(i));
+            }
+        }
+        var first = h + (_scroll - bodyTop()) / Pages.LINE_H - 1;
+        if (first < h) {
+            first = h;
         }
         for (var i = first; i < n; i++) {
-            var y = Pages.TOP0 + i * Pages.LINE_H - _scroll;
+            var y = lineY(i) - _scroll;
             if (y >= SCREEN_H) {
                 break;
             }
             if (y > -Pages.LINE_H) {
-                drawLine(dc, y, line(i));
+                drawLine(dc, y, i, line(i));
             }
         }
         drawStatus(dc);
     }
 
-    //! Okienko w prawym górnym rogu: numer czytania i postęp przewijania.
+    //! Okienko w prawym górnym rogu: numer czytania i postęp przewijania na
+    //! czarnym kole. Koło ma rozmiar okienka (x 108..162, y 0..55), więc poza
+    //! okienkiem nic nie wystaje, a przewijany tekst nie wchodzi pod napisy.
     private function drawStatus(dc as Graphics.Dc) as Void {
         dc.setColor(FG, FG);
-        dc.fillRectangle(108, 0, 55, 55);
+        dc.fillCircle(135, 27, 28);
         dc.setColor(BG, Graphics.COLOR_TRANSPARENT);
         var max = maxScroll();
         var percent = max > 0 ? _scroll * 100 / max : 100;
@@ -144,11 +173,15 @@ class ReaderView extends WatchUi.View {
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    private function drawLine(dc as Graphics.Dc, y as Number, text as String) as Void {
+    //! Wiersz i czytania narysowany na wysokości y. Wiersze nagłówka zaczynają się
+    //! w Pages.HEADER_LEFT, bo u góry lewy róg ekranu jest ścięty.
+    private function drawLine(dc as Graphics.Dc, y as Number, i as Number, text as String) as Void {
         if (text.length() == 0) {
             return;
         }
-        var x = Pages.TEXT_LEFT;
+        var header = i < headerCount() && i < Pages.HEADER_LEFT.size();
+        var left = header ? Pages.HEADER_LEFT[i] as Number : Pages.TEXT_LEFT;
+        var x = left;
         var first = text.substring(0, 1) as String;
         var title = first.equals("^");
         var mark = first.equals("@");
@@ -161,14 +194,18 @@ class ReaderView extends WatchUi.View {
             x += Pages.INDENT;
         }
         if (title) {
+            // Pasek przez całą szerokość: w ściętym rogu nie zostaje biały trójkąt,
+            // a pod obramowaniem pasek łączy się z kołem okienka. Pasek pierwszego
+            // wiersza sięga też w górę do krawędzi ekranu (przed przewinięciem).
+            var top = i == 0 ? y + 3 - (Pages.HEADER_Y0 + 3) : y + 3;
             dc.setColor(FG, BG);
-            dc.fillRectangle(0, y + 3, SCREEN_H, Pages.LINE_H);
+            dc.fillRectangle(0, top, SCREEN_W, y + 3 + Pages.LINE_H - top);
             dc.setColor(BG, Graphics.COLOR_TRANSPARENT);
         } else {
             dc.setColor(FG, Graphics.COLOR_TRANSPARENT);
         }
         if (mark) {
-            dc.fillRectangle(Pages.TEXT_LEFT, y + 3, 2, Pages.LINE_H);   // kolejne wiersze łączą się w jedną kreskę
+            dc.fillRectangle(left, y + 3, 2, Pages.LINE_H);   // kolejne wiersze łączą się w jedną kreskę
             x += Pages.BAR;
         }
         dc.drawText(x, y, FONT, text, Graphics.TEXT_JUSTIFY_LEFT);

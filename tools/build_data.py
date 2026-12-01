@@ -14,7 +14,7 @@ Wynik:
   resources/data/y<RRRR>.json  dni roku: zestaw czytań * 1000 + nazwa dnia (albo -1)
   resources/data/n<K>.json     nazwy dni do menu
   resources/data/g<K>.json     nazwy dni do podglądu (małe części: podgląd ma tylko 32 KB pamięci)
-  resources/data/s<K>.json     zestawy: [sygnatury, [[nazwa Mszy, [[nr tytułu, sygnatura, paczka, blok, wiersze]]]]]
+  resources/data/s<K>.json     zestawy czytań, każdy jako jeden napis (patrz encode_set)
   resources/data/c<K>.json     paczki bloków tekstu (wiersze rozdzielone \\n)
   resources/data/data.xml      deklaracje zasobów
   source/Data.mc               stałe: zakres dat, identyfikatory zasobów, układ tekstu
@@ -43,11 +43,18 @@ INK_TOP = 5                    # pierwszy wiersz pikseli z tuszem względem y ry
 TEXT_LEFT, TEXT_RIGHT = 2, 153  # wiersz tekstu na całą szerokość głównego ekranu
 # Pas, w którym wiersz widać w całości: poniżej okienka, powyżej ściętych rogów.
 BAND_TOP, BAND_BOTTOM = 63, 130
-TOP0 = BAND_TOP - INK_TOP      # na początku tytuł stoi u góry tego pasa
+TOP0 = BAND_TOP - INK_TOP      # na początku pierwszy wiersz tekstu stoi u góry tego pasa
 END_Y = BAND_BOTTOM - LINE_H - 4  # na końcu ostatni wiersz stoi u dołu pasa
+# Nad tekstem, w górnej części ekranu, stoi nagłówek: tytuł i sygnatura. Wiersze są
+# tam krótsze (ścięty róg i okienko), więc nagłówek ma własne łamanie. Zakresy x
+# odczytane z kształtu ekranu (instinct2s.png z katalogu urządzeń Connect IQ)
+# dla wierszy rysowanych na y = HEADER_Y0 + k * LINE_H; dalsze mają pełną szerokość.
+HEADER_Y0 = 2
+HEADER_SLOTS = [(16, 97), (2, 97), (2, 100), (2, 114)]
+HEADER_GAP = 4                 # odstęp między nagłówkiem a tekstem
 STEP_LINES = 3                 # przesunięcie na jedno naciśnięcie; 3 wiersze mieszczą się w pasie,
                                # więc każdy wiersz choć raz jest widoczny w całości
-INDENT = 8                     # wcięcie akapitu i kolejnych wierszy wersu
+INDENT = 8                     # wcięcie kolejnych wierszy wersu w psalmie
 BAR = 5                        # miejsce na pionową kreskę przy refrenie
 BLOCK_LINES = 32               # tyle wierszy zegarek wczytuje naraz
 
@@ -56,7 +63,10 @@ BLOCK_LINES = 32               # tyle wierszy zegarek wczytuje naraz
 TITLE, MARK, INDENTED = "^", "@", "~"
 
 MAX_JSON_RESOURCES = 254       # limit kompilatora na członków modułu Rez.JsonData
-PART_BYTES = 7 * 1024          # spisy dzielimy na części mniejsze niż 8 KB
+# Wczytany zasób zajmuje na zegarku kilka razy więcej niż plik JSON, a widżet ma
+# tylko 64 KB pamięci. Dlatego spisy są w małych częściach, a zestawy czytań
+# to napisy, nie zagnieżdżone tablice (każda tablica i napis to osobny obiekt).
+PART_BYTES = 4 * 1024
 GLANCE_PART_BYTES = 1536       # części dla podglądu muszą być małe
 NAME_BASE = 1000               # w spisie roku: zestaw * NAME_BASE + nazwa
 
@@ -96,10 +106,19 @@ class Layout:
             lines.append(cur)
         return lines
 
-    def lines(self, reading: Reading) -> list[str]:
-        """Wiersze czytania: tytuł i sygnatura na początku, potem tekst."""
+    def lines(self, reading: Reading) -> tuple[list[str], int]:
+        """Wiersze czytania i liczba wierszy nagłówka (tytuł i sygnatura) na początku."""
+        header: list[str] = []
         out: list[str] = []
         full = TEXT_RIGHT - TEXT_LEFT + 1
+
+        def slot(k: int) -> tuple[int, int]:
+            return HEADER_SLOTS[k] if k < len(HEADER_SLOTS) else (TEXT_LEFT, TEXT_RIGHT)
+
+        def emit_header(prefix: str, text: str):
+            start = len(header)
+            for line in self.wrap(text, lambda i: slot(start + i)[1] - slot(start + i)[0] + 1):
+                header.append(prefix + line)
 
         def emit(prefix: str, text: str, first_indent: int, rest_indent: int, extra: int = 0):
             def avail(i: int) -> int:
@@ -112,10 +131,9 @@ class Layout:
             if out and out[-1]:
                 out.append("")
 
-        emit(TITLE, reading.title, 0, 0)
+        emit_header(TITLE, reading.title)
         if reading.ref:
-            emit("", reading.ref, 0, 0)
-        blank()
+            emit_header("", reading.ref)
         for n, para in enumerate(reading.paras):
             mark = MARK if para.style == "r" else ""
             extra = BAR if mark else 0
@@ -125,11 +143,14 @@ class Layout:
                 for line in para.text.split("\n"):
                     emit(mark, line, 0, INDENT, extra)
             else:
-                for i, line in enumerate(para.text.split("\n")):
-                    emit(mark, line, INDENT if i == 0 and n and not mark else 0, 0, extra)
+                # akapity rozdziela pusty wiersz, jak na stronie z czytaniami
+                if n:
+                    blank()
+                for line in para.text.split("\n"):
+                    emit(mark, line, 0, 0, extra)
         while out and not out[-1]:
             out.pop()
-        return out
+        return header + out, len(header)
 
 
 GLANCE_W = 92                  # podgląd: szerokość tekstu na lewo od okienka
@@ -194,6 +215,27 @@ def json_size(value) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
 
 
+GROUP_SEP, ITEM_SEP, FIELD_SEP = "#", "|", ";"
+
+
+def encode_set(summary: str, groups: list) -> str:
+    """Zestaw czytań jako jeden napis.
+
+    sygnatury#nazwa Mszy|czytanie|czytanie#nazwa kolejnej Mszy|...
+    czytanie: nr tytułu;paczka;blok;liczba wierszy;wiersze nagłówka;sygnatura (sygnatura na końcu,
+    bo sama może zawierać średnik).
+    """
+    for t in [summary] + [g[0] for g in groups] + [item[1] for g in groups for item in g[1]]:
+        if GROUP_SEP in t or ITEM_SEP in t:
+            raise SystemExit(f"separator w opisie zestawu: {t!r}")
+    parts = [summary]
+    for label, items in groups:
+        fields = [label] + [FIELD_SEP.join([str(i[0]), str(i[2]), str(i[3]), str(i[4]), str(i[5]), i[1]])
+                            for i in items]
+        parts.append(ITEM_SEP.join(fields))
+    return GROUP_SEP.join(parts)
+
+
 def split_parts(entries: list, limit: int = PART_BYTES) -> int:
     """Stała liczba wpisów na część, tak żeby żadna część nie przekroczyła limitu."""
     per = len(entries)
@@ -230,6 +272,7 @@ def build(args) -> None:
     # Zestawy czytań (jeden na dzień), teksty i nazwy dni - teksty i nazwy zapisane raz.
     sets: list = []
     texts: list[list[str]] = []
+    heads: list[int] = []                            # liczba wierszy nagłówka każdego tekstu
     text_ids: dict[str, int] = {}
     set_readings: list[list[list]] = []               # zestaw -> grupy -> numery tekstów
     titles: list[str] = []                           # tytuły czytań (w zestawach jako numery)
@@ -242,11 +285,12 @@ def build(args) -> None:
         for mass in day.masses:
             items, ids = [], []
             for reading in mass.readings:
-                lines = text.lines(reading)
+                lines, head = text.lines(reading)
                 content = "\n".join(lines)
                 if content not in text_ids:
                     text_ids[content] = len(texts)
                     texts.append(lines)
+                    heads.append(head)
                 ids.append(text_ids[content])
                 # paczka, blok i liczba wierszy - uzupełnione po rozłożeniu tekstów
                 title = fit(menu, reading.title, MENU_W, abbreviate=False)
@@ -254,7 +298,7 @@ def build(args) -> None:
                     titles.append(title)
                 # w menu sygnatura mieści się w jednym wierszu; pełna jest w nagłówku czytania
                 ref = fit(menu, reading.ref, MENU_W, max_lines=1, abbreviate=False) if reading.ref else ""
-                items.append([titles.index(title), ref, 999, 99, 9999])
+                items.append([titles.index(title), ref, 999, 99, 9999, 9])
             groups.append([fit(menu, mass.label, MENU_W, abbreviate=False), items])
             refs.append(ids)
         sets.append([fit(menu, day.summary, MENU_W, max_lines=1, abbreviate=False), groups])
@@ -269,7 +313,7 @@ def build(args) -> None:
 
     # Teksty w blokach po BLOCK_LINES wierszy, bloki w paczkach.
     years = list(range(start.year, end.year + 1))
-    sets_per = split_parts(sets)
+    sets_per = split_parts([encode_set(*st) for st in sets])   # z zapasem: liczby jeszcze tymczasowe
     menu_names = [n[0] for n in names]
     glance_names = [n[1] for n in names]
     names_per = split_parts(menu_names)
@@ -299,7 +343,7 @@ def build(args) -> None:
     for s, refs in zip(sets, set_readings):
         for group, ids in zip(s[1], refs):
             for item, tid in zip(group[1], ids):
-                item[2:5] = [position[tid][0], position[tid][1], len(texts[tid])]
+                item[2:6] = [position[tid][0], position[tid][1], len(texts[tid]), heads[tid]]
 
     out = ROOT / "resources" / "data"
     out.mkdir(parents=True, exist_ok=True)
@@ -319,8 +363,9 @@ def build(args) -> None:
         resource(f"n{i // names_per}", menu_names[i:i + names_per])
     for i in range(0, len(names), glance_per):
         resource(f"g{i // glance_per}", glance_names[i:i + glance_per], True)
+    encoded = [encode_set(*st) for st in sets]
     for i in range(0, len(sets), sets_per):
-        resource(f"s{i // sets_per}", sets[i:i + sets_per])
+        resource(f"s{i // sets_per}", encoded[i:i + sets_per])
     for i, chunk in enumerate(chunks):
         resource(f"c{i}", chunk)
     xml.append("</resources>")
@@ -357,7 +402,11 @@ module Pages {{
     const LINE_H = {LINE_H};
     const TEXT_LEFT = {TEXT_LEFT};
     const TEXT_RIGHT = {TEXT_RIGHT};
-    const TOP0 = {TOP0};                  // y pierwszego wiersza przed przewinięciem
+    const TOP0 = {TOP0};                  // najmniejsze y pierwszego wiersza tekstu przed przewinięciem
+    const HEADER_Y0 = {HEADER_Y0};              // y pierwszego wiersza nagłówka przed przewinięciem
+    const HEADER_LEFT = {[l for l, _ in HEADER_SLOTS]};
+    const HEADER_RIGHT = {[r for _, r in HEADER_SLOTS]};
+    const HEADER_GAP = {HEADER_GAP};
     const END_Y = {END_Y};                // y ostatniego wiersza po przewinięciu do końca
     const STEP = {STEP_LINES * LINE_H};                 // przesunięcie na jedno naciśnięcie
     const INDENT = {INDENT};
