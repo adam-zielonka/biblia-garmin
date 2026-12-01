@@ -1,5 +1,0 @@
-# Wariant "st". Dane (variants/st/resources/data, variants/st/source/Data.mc) tworzy
-# tools/build_data.py --testament st.
-project.manifest = manifest-st.xml
-base.sourcePath = source;variants/st/source
-base.resourcePath = variants/st/resources;variants/st/resources/data
