@@ -1,0 +1,60 @@
+# Biblia na zegarek Garmin
+
+Trzy widżety dla zegarka Garmin Instinct 2S / 2S Solar. Wszystkie działają bez
+telefonu, bo teksty są zapisane w samych aplikacjach.
+
+| Aplikacja | Katalog | Zawartość | Plik na zegarku |
+| --- | --- | --- | --- |
+| Czytania | [`czytania/`](czytania) | czytania mszalne na każdy dzień, na rok naprzód | `CZYTANIA.PRG` |
+| Nowy Testament | [`biblia/`](biblia), wariant `nt` | 27 ksiąg Biblii Tysiąclecia | `NOWYTEST.PRG` |
+| Stary Testament | [`biblia/`](biblia), wariant `st` | 46 ksiąg Biblii Tysiąclecia | `STARYTES.PRG` |
+
+Wspólne dla wszystkich:
+
+- **Wygląd.** Tekst przewija się po trzy wiersze. Tytuł stoi na czarnym pasku,
+  który łączy się z czarnym kołem okienka. Akapity rozdziela pusty wiersz.
+- **Łamanie wierszy.** Tekst jest łamany na komputerze według zmierzonych w
+  symulatorze szerokości liter. Zegarek tylko go wyświetla.
+- **Zasoby.** Dane są w małych, płaskich zasobach. Widżet ma tylko 64 KB
+  pamięci, a zagnieżdżone tablice JSON zajmują na zegarku kilka razy więcej
+  niż plik.
+
+Szczegóły budowania są w README każdej aplikacji.
+
+## Instalacja na zegarku
+
+1. Podłącz zegarek kablem USB. Pojawi się jako dysk `GARMIN`.
+2. Skopiuj zbudowany plik `.prg` do folderu `GARMIN/APPS` pod nazwą z tabeli.
+   Na macOS usuń przy okazji ukryty plik `._*.PRG`, który tworzy Finder. Potem
+   bezpiecznie odłącz zegarek.
+3. Jeśli widżet nie pojawi się sam na liście widżetów, dodaj go w jej
+   ustawieniach na zegarku.
+
+## Potrzebne narzędzia
+
+- **Connect IQ SDK.** [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)
+  (sprawdzone z wersją 9.3.0) z plikami urządzenia `instinct2s`. Pobiera je
+  SDK Manager po zalogowaniu do konta Garmin.
+- **Java.** Sprawdzone z OpenJDK 26.
+- **Python 3.10 lub nowszy.** Wystarczy biblioteka standardowa.
+- **Klucz deweloperski.** Każdą kolejną wersję podpisuj tym samym kluczem,
+  inaczej zegarek nie zastąpi nią poprzedniej. Klucz tworzy się tak:
+
+```sh
+openssl genrsa -out developer_key.pem 4096
+openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt \
+  -in developer_key.pem -out developer_key.der
+```
+
+## Licencja i prawa do tekstów
+
+Kod jest udostępniony na licencji [MIT](LICENSE).
+
+Teksty nie są częścią repozytorium. Czytania pochodzą z liturgia.wiara.pl
+(Lekcjonarz mszalny), Biblia Tysiąclecia z biblia.deon.pl. Teksty: © Wydawnictwo
+Pallottinum. Skrypty pobierają je do katalogów `cache/`. Pobrane strony,
+wygenerowane z nich dane i zbudowane pliki `.prg` służą tylko do własnego
+użytku.
+
+Garmin, Instinct i Connect IQ to znaki towarowe Garmin Ltd. lub jej spółek
+zależnych. Projekt nie jest powiązany z firmą Garmin.

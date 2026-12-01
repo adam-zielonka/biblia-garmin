@@ -1,0 +1,13 @@
+# zbudowane aplikacje i klucz
+bin/
+*.der
+*.pem
+# pobrane strony i wygenerowane z nich dane (tekst Biblii Tysiąclecia, tylko do własnego użytku)
+cache/
+variants/*/resources/data/
+variants/*/source/Data.mc
+# Python i macOS
+__pycache__/
+.venv/
+.DS_Store
+._*

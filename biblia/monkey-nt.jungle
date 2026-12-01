@@ -1,0 +1,5 @@
+# Wariant "nt". Dane (variants/nt/resources/data, variants/nt/source/Data.mc) tworzy
+# tools/build_data.py --testament nt.
+project.manifest = manifest-nt.xml
+base.sourcePath = source;variants/nt/source
+base.resourcePath = variants/nt/resources;variants/nt/resources/data
