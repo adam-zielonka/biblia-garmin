@@ -1,0 +1,5 @@
+# Wariant "hi" (Księgi historyczne). Dane (variants/hi/resources/data, variants/hi/source/Data.mc) tworzy
+# tools/build_data.py --testament hi.
+project.manifest = manifest-hi.xml
+base.sourcePath = source;variants/hi/source
+base.resourcePath = variants/hi/resources;variants/hi/resources/data

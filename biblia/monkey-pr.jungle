@@ -1,0 +1,5 @@
+# Wariant "pr" (Księgi prorockie). Dane (variants/pr/resources/data, variants/pr/source/Data.mc) tworzy
+# tools/build_data.py --testament pr.
+project.manifest = manifest-pr.xml
+base.sourcePath = source;variants/pr/source
+base.resourcePath = variants/pr/resources;variants/pr/resources/data

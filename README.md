@@ -1,13 +1,18 @@
 # Biblia na zegarek Garmin
 
-Trzy widżety dla zegarka Garmin Instinct 2S / 2S Solar. Wszystkie działają bez
-telefonu, bo teksty są zapisane w samych aplikacjach.
+Widżety dla zegarka Garmin Instinct 2S / 2S Solar: czytania mszalne i cała
+Biblia Tysiąclecia. Wszystkie działają bez telefonu, bo teksty są zapisane w
+samych aplikacjach. Stary Testament jest w czterech aplikacjach, bo cały nie
+mieści się w pamięci jednego widżetu.
 
 | Aplikacja | Katalog | Zawartość | Plik na zegarku |
 | --- | --- | --- | --- |
 | Czytania | [`czytania/`](czytania) | czytania mszalne na każdy dzień, na rok naprzód | `CZYTANIA.PRG` |
 | Nowy Testament | [`biblia/`](biblia), wariant `nt` | 27 ksiąg Biblii Tysiąclecia | `NOWYTEST.PRG` |
-| Stary Testament | [`biblia/`](biblia), wariant `st` | 46 ksiąg Biblii Tysiąclecia | `STARYTES.PRG` |
+| Pięcioksiąg | [`biblia/`](biblia), wariant `pt` | Stary Testament: Rdz–Pwt | `PIECIOKS.PRG` |
+| Księgi historyczne | [`biblia/`](biblia), wariant `hi` | Stary Testament: Joz–2 Mch | `HISTORYC.PRG` |
+| Księgi mądrościowe | [`biblia/`](biblia), wariant `md` | Stary Testament: Hi–Syr, z Psalmami | `MADROSCI.PRG` |
+| Księgi prorockie | [`biblia/`](biblia), wariant `pr` | Stary Testament: Iz–Ml | `PROROCKI.PRG` |
 
 Wspólne dla wszystkich:
 
@@ -51,10 +56,10 @@ openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt \
 Kod jest udostępniony na licencji [MIT](LICENSE).
 
 Teksty nie są częścią repozytorium. Czytania pochodzą z liturgia.wiara.pl
-(Lekcjonarz mszalny), Biblia Tysiąclecia z biblia.deon.pl. Teksty: © Wydawnictwo
-Pallottinum. Skrypty pobierają je do katalogów `cache/`. Pobrane strony,
-wygenerowane z nich dane i zbudowane pliki `.prg` służą tylko do własnego
-użytku.
+(Lekcjonarz mszalny), Biblia Tysiąclecia z biblia.deon.pl (brakujące tam
+rozdziały z twojabiblia.pl). Teksty: © Wydawnictwo Pallottinum. Skrypty
+pobierają je do katalogów `cache/`. Pobrane strony, wygenerowane z nich dane i
+zbudowane pliki `.prg` służą tylko do własnego użytku.
 
 Garmin, Instinct i Connect IQ to znaki towarowe Garmin Ltd. lub jej spółek
 zależnych. Projekt nie jest powiązany z firmą Garmin.

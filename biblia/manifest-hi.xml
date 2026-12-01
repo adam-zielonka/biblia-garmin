@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="dae1ff58ff234f80a31ebf63219d796d" type="widget" name="@Strings.AppName" entry="BibliaApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        <iq:products>
+            <iq:product id="instinct2s"/>
+        </iq:products>
+        <iq:permissions/>
+        <iq:languages>
+            <iq:language>pol</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

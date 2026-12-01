@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Buduje dane aplikacji Nowy albo Stary Testament z pobranych rozdziałów (cache/).
+"""Buduje dane aplikacji Nowy Testament albo jednej z czterech części Starego
+Testamentu (pt, hi, md, pr) z pobranych rozdziałów (cache/).
 
 Tekst jest łamany na wiersze już tutaj: szerokości liter czcionki FONT_TINY
 zmierzono w symulatorze (tools/fonts/instinct2s.json). Na początku rozdziału
@@ -9,18 +10,19 @@ górnym rogu. Tekst pod nim ma pełną szerokość ekranu: przy przewijaniu każ
 wiersz przechodzi przez środek ekranu, gdzie widać go w całości.
 
 Wiersze są w blokach po BLOCK_LINES, bloki w paczkach po kilka KB. Kompilator
-przyjmuje najwyżej 254 zasoby JSON i osobno 254 napisy, więc gdy paczek jest
-więcej (Stary Testament), reszta trafia do zasobów napisowych: jeden napis na
-paczkę, bloki rozdzielone znakiem BLOCK_SEP.
+przyjmuje najwyżej 254 zasoby JSON i osobno 254 napisy, więc gdyby paczek było
+więcej, reszta trafiłaby do zasobów napisowych: jeden napis na paczkę, bloki
+rozdzielone znakiem BLOCK_SEP. Każdy zasób zajmuje jednak stałą porcję pamięci
+zegarka (ok. 50 B), dlatego Stary Testament jest podzielony na cztery aplikacje.
 
-Wynik (dla wariantu nt albo st):
+Wynik (dla wariantu nt, pt, hi, md albo pr):
   variants/<t>/resources/data/b<K>.json  rozdziały księgi K: "paczka;blok;wiersze;wiersze nagłówka;pierwszy tytuł"
   variants/<t>/resources/data/c<K>.json  paczki bloków (tablica napisów)
   variants/<t>/resources/data/data.xml   deklaracje zasobów, w tym paczki-napisy
   variants/<t>/source/Data.mc            stałe: księgi, identyfikatory zasobów, układ tekstu
 
     python3 tools/build_data.py --testament nt
-    python3 tools/build_data.py --testament st
+    python3 tools/build_data.py --testament pt     # także hi, md, pr
 """
 import argparse
 import json
@@ -30,8 +32,8 @@ import pathlib
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from deon import parse_chapter  # noqa: E402
-from ksiegi import TESTAMENTS, cache_name  # noqa: E402
+from deon import parse_chapter, parse_twojabiblia  # noqa: E402
+from ksiegi import GROUPS, SHORT, TESTAMENTS, cache_name  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -53,33 +55,50 @@ BAR = 5                        # miejsce na pionową kreskę przy tytule sekcji
 BLOCK_LINES = 32               # tyle wierszy zegarek wczytuje naraz
 
 # Znaczniki na początku wiersza (zegarek je odcina i rysuje odpowiedni styl):
-# "^" tytuł rozdziału na czarnym pasku, "@" tytuł sekcji z kreską z lewej.
-TITLE, MARK = "^", "@"
+# "^" tytuł rozdziału na czarnym pasku, "@" tytuł sekcji z kreską z lewej,
+# "~" wcięcie (dalszy ciąg złamanego wiersza utworu poetyckiego).
+TITLE, MARK, INDENTED = "^", "@", "~"
+INDENT = 8                     # wcięcie dalszego ciągu wiersza psalmu
 
 MAX_JSON_RESOURCES = 254       # limit kompilatora na członków modułu Rez.JsonData
 MAX_STRING_RESOURCES = 253     # tak samo Rez.Strings; jeden napis to nazwa aplikacji
 BLOCK_SEP = "¦"                # rozdziela bloki w paczce zapisanej jako napis
 
-# Wariant: tytuł menu, napis podglądu i grupy ksiąg w menu (pusta lista = bez grup).
+# Wariant: tytuł menu i napisy podglądu. Grupy ksiąg są w tools/ksiegi.py.
 VARIANTS = {
     "nt": {
         "title": "Nowy Testament",
         "glance": ["NOWY", "TESTAMENT"],
         "summary": "27 ksiąg",
-        "groups": [],
     },
-    "st": {
-        "title": "Stary Testament",
-        "glance": ["STARY", "TESTAMENT"],
-        "summary": "46 ksiąg",
-        "groups": [("Pięcioksiąg", 0, 4), ("Księgi historyczne", 5, 20),
-                   ("Księgi mądrościowe", 21, 27), ("Księgi prorockie", 28, 45)],
+    "pt": {
+        "title": "Pięcioksiąg",
+        "glance": ["PIĘCIOKSIĄG", "MOJŻESZA"],
+        "summary": "5 ksiąg",
+    },
+    "hi": {
+        "title": "Księgi historyczne",
+        "glance": ["KSIĘGI", "HISTORYCZNE"],
+        "summary": "16 ksiąg",
+    },
+    "md": {
+        "title": "Księgi mądrościowe",
+        "glance": ["KSIĘGI", "MĄDROŚCI"],      # „MĄDROŚCIOWE” schowałoby się pod okienkiem
+        "summary": "7 ksiąg",
+    },
+    "pr": {
+        "title": "Księgi prorockie",
+        "glance": ["KSIĘGI", "PROROCKIE"],
+        "summary": "18 ksiąg",
     },
 }
 RANGE = 10                     # księgi z więcej niż 30 rozdziałami mają w menu przedziały po 10
 RANGE_FROM = 30
 MENU_FONT = "small"            # czcionka etykiet w systemowym menu (Menu2)
 MENU_W = 136                   # szerokość etykiety w menu, zanim utnie ją prawa krawędź
+LABEL_FONT, LABEL_W = "large", 138   # zaznaczona pozycja menu: większa nazwa przełamie się na mniejszą czcionkę
+MISSING = ("Tego rozdziału nie udało się pobrać z biblia.deon.pl (błąd serwera). "
+           "Uruchom ponownie tools/fetch_deon.py i zbuduj aplikację jeszcze raz.")
 
 
 class Layout:
@@ -149,8 +168,14 @@ class Layout:
                 out.append("")             # akapity i tytuły sekcji rozdziela pusty wiersz
             if kind == "heading":
                 out.extend(MARK + line for line in self.wrap(text, lambda i: full - BAR))
-            else:
+            elif "\n" not in text:
                 out.extend(self.wrap(text, lambda i: full))
+            else:
+                # utwór poetycki: każdy wiersz osobno, dalszy ciąg złamanego wiersza z wcięciem
+                for verse in text.split("\n"):
+                    wrapped = self.wrap(verse, lambda i: full - (INDENT if i else 0))
+                    out.append(wrapped[0])
+                    out.extend(INDENTED + line for line in wrapped[1:])
         return header + out, len(header)
 
 
@@ -174,12 +199,24 @@ def json_size(value) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
 
 
-def chapters_label(n: int) -> str:
+FORMS = {
+    "rozdział": ("rozdział", "rozdziały", "rozdziałów"),
+    "księga": ("księga", "księgi", "ksiąg"),
+    "list": ("list", "listy", "listów"),
+}
+
+
+def plural(n: int, noun: str) -> str:
+    one, few, many = FORMS[noun]
     if n == 1:
-        return "1 rozdział"
+        return f"1 {one}"
     if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
-        return f"{n} rozdziały"
-    return f"{n} rozdziałów"
+        return f"{n} {few}"
+    return f"{n} {many}"
+
+
+def chapters_label(n: int) -> str:
+    return plural(n, "rozdział")
 
 
 def build(args) -> None:
@@ -195,11 +232,17 @@ def build(args) -> None:
     for b, (abbr, name, count) in enumerate(books):
         for n in range(1, count + 1):
             path = cache / cache_name(abbr, n)
-            if not path.exists():
-                raise SystemExit(f"brak {path.name} - uruchom tools/fetch_deon.py --testament {args.testament}")
-            blocks = parse_chapter(path.read_text("utf-8"))
+            backup = cache / cache_name(abbr, n, "tb")
+            if path.exists():
+                blocks = parse_chapter(path.read_text("utf-8"))
+            elif backup.exists():
+                blocks = parse_twojabiblia(backup.read_text("utf-8"))
+            else:
+                print(f"uwaga: brak {abbr} {n} - zamiast tekstu będzie informacja o błędzie pobierania",
+                      file=sys.stderr)
+                blocks = [("para", MISSING)]
             for _, t in blocks:
-                if t.startswith(TITLE) or t.startswith(MARK) or BLOCK_SEP in t:
+                if any(line.startswith((TITLE, MARK, INDENTED)) for line in t.split("\n")) or BLOCK_SEP in t:
                     raise SystemExit(f"znak znacznika w tekście: {t[:60]!r}")
             lines, head = text.chapter(abbr, name, n, blocks)
             first = next((t for k, t in blocks if k == "heading"), "")
@@ -269,11 +312,25 @@ def build(args) -> None:
     chunk_ids = [f"Rez.JsonData.c{i}" for i in range(as_json)] + \
                 [f"Rez.Strings.t{i}" for i in range(len(chunks) - as_json)]
     abbrs = [abbr for abbr, _, _ in books]
-    names = [fit_lines(menu, name, MENU_W) for _, name, _ in books]
-    counts = [chapters_label(count) for _, _, count in books]
-    groups = [[fit_lines(menu, label, MENU_W), first, last] for label, first, last in variant["groups"]]
-    group_counts = [f"{last - first + 1} ksiąg" if last - first + 1 >= 5 else f"{last - first + 1} księgi"
-                    for _, first, last in variant["groups"]]
+    large = Layout(fonts[LABEL_FONT]["widths"])
+
+    def label(text: str) -> str:
+        if large.width(text) > LABEL_W:
+            raise SystemExit(f"nazwa w menu za długa ({large.width(text)} px): {text!r} - skróć ją w tools/ksiegi.py")
+        return text
+
+    names, counts = [], []
+    for abbr, _, count in books:
+        short = SHORT[abbr]
+        names.append(label(short if isinstance(short, str) else short[0]))
+        counts.append(chapters_label(count) if isinstance(short, str) else short[1])
+    # grupa: [nazwa, podpis, pierwsza księga, ostatnia]; grupa z jedną księgą to ta księga
+    groups = []
+    for name, first, last, noun in GROUPS[args.testament]:
+        if first == last:
+            groups.append([names[first], counts[first], first, last])
+        else:
+            groups.append([label(name), plural(last - first + 1, noun), first, last])
     (target / "source").mkdir(parents=True, exist_ok=True)
     (target / "source" / "Data.mc").write_text(f"""// Wygenerowane przez tools/build_data.py - nie edytuj ręcznie.
 import Toybox.Lang;
@@ -292,8 +349,7 @@ module Pages {{
     const TITLE = {json.dumps(variant["title"], ensure_ascii=False)};
     const NAMES = {json.dumps(names, ensure_ascii=False)};
     const COUNTS = {json.dumps(counts, ensure_ascii=False)};
-    const GROUPS = {json.dumps(groups, ensure_ascii=False)};   // [nazwa, pierwsza księga, ostatnia]
-    const GROUP_COUNTS = {json.dumps(group_counts, ensure_ascii=False)};
+    const GROUPS = {json.dumps(groups, ensure_ascii=False)};   // [nazwa, podpis, pierwsza księga, ostatnia]
     const RANGE = {RANGE};                // przedziały rozdziałów w menu ksiąg dłuższych niż RANGE_FROM
     const RANGE_FROM = {RANGE_FROM};
     const BOOKS = [{", ".join(f"Rez.JsonData.b{i}" for i in range(len(books)))}];
@@ -310,6 +366,7 @@ module Pages {{
     const END_Y = {END_Y};                // y ostatniego wiersza po przewinięciu do końca
     const STEP = {STEP_LINES * LINE_H};                 // przesunięcie na jedno naciśnięcie
     const BAR = {BAR};
+    const INDENT = {INDENT};
 }}
 """, "utf-8")
 
@@ -322,7 +379,8 @@ module Pages {{
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--testament", choices=sorted(TESTAMENTS), required=True)
+    ap.add_argument("--testament", choices=sorted(VARIANTS), required=True,
+                    help="nt: Nowy Testament; pt, hi, md, pr: części Starego Testamentu")
     ap.add_argument("--cache", default=str(ROOT / "cache"))
     ap.add_argument("--chunk-kb", type=int, default=6, help="najmniejsza wielkość paczki tekstu w KB")
     build(ap.parse_args())

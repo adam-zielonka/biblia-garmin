@@ -10,7 +10,8 @@ import Toybox.WatchUi;
 //! jest złamany na krótsze wiersze, które mieszczą się obok okienka. Tekst pod
 //! nim ma pełną szerokość ekranu; każde naciśnięcie przesuwa go o trzy wiersze,
 //! więc każdy wiersz przechodzi przez środek ekranu, gdzie widać go w całości.
-//! Znak "^" na początku wiersza oznacza tytuł rozdziału, "@" tytuł sekcji.
+//! Znak "^" na początku wiersza oznacza tytuł rozdziału, "@" tytuł sekcji,
+//! "~" wcięcie (dalszy ciąg złamanego wiersza psalmu albo pieśni).
 //!
 //! Po końcu rozdziału następne naciśnięcie otwiera kolejny rozdział (także
 //! w następnej księdze). Miejsce czytania zapisujemy (Position).
@@ -218,6 +219,9 @@ class ReaderView extends WatchUi.View {
         var mark = first.equals("@");
         if (title || mark) {
             text = text.substring(1, text.length()) as String;
+        } else if (first.equals("~")) {
+            text = text.substring(1, text.length()) as String;   // dalszy ciąg wiersza psalmu
+            x += Pages.INDENT;
         }
         if (title) {
             // Pasek przez całą szerokość: w ściętym rogu nie zostaje biały trójkąt,

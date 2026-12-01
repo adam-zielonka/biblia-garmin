@@ -1,0 +1,5 @@
+# Wariant "md" (Księgi mądrościowe). Dane (variants/md/resources/data, variants/md/source/Data.mc) tworzy
+# tools/build_data.py --testament md.
+project.manifest = manifest-md.xml
+base.sourcePath = source;variants/md/source
+base.resourcePath = variants/md/resources;variants/md/resources/data

@@ -1,0 +1,5 @@
+# Wariant "pt" (Pięcioksiąg). Dane (variants/pt/resources/data, variants/pt/source/Data.mc) tworzy
+# tools/build_data.py --testament pt.
+project.manifest = manifest-pt.xml
+base.sourcePath = source;variants/pt/source
+base.resourcePath = variants/pt/resources;variants/pt/resources/data

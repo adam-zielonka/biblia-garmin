@@ -3,9 +3,11 @@ import Toybox.WatchUi;
 
 //! Menu ksiąg i rozdziałów.
 //!
-//! Na górze "Kontynuuj" (jeśli coś już czytano). Potem księgi albo, gdy wariant
-//! je ma (Stary Testament), grupy ksiąg: Pięcioksiąg, księgi historyczne itd.
-//! Po wybraniu księgi lista rozdziałów z pierwszym tytułem sekcji jako podpisem.
+//! Na górze "Kontynuuj" (jeśli coś już czytano), potem grupy ksiąg (Ewangelie,
+//! Listy św. Pawła…, Pięcioksiąg, Prorockie…); grupa z jedną księgą to od razu
+//! ta księga. Nazwy ksiąg są krótkie (jeden wiersz), żeby systemowe menu
+//! pokazywało je jednakowo. Po wybraniu księgi lista rozdziałów z pierwszym
+//! tytułem sekcji jako podpisem.
 //! Księgi dłuższe niż Pages.RANGE_FROM rozdziałów (np. Psalmy) mają najpierw
 //! przedziały po Pages.RANGE: długie menu zajmowałoby za dużo pamięci.
 module BookMenu {
@@ -20,13 +22,11 @@ module BookMenu {
             menu.addItem(new WatchUi.MenuItem("Kontynuuj", Position.label(position) + " · " + position[3] + "%",
                                               CONTINUE, null));
         }
-        if (Pages.GROUPS.size() > 0) {
-            for (var g = 0; g < Pages.GROUPS.size(); g++) {
-                var group = Pages.GROUPS[g] as Array;
-                menu.addItem(new WatchUi.MenuItem(group[0] as String, Pages.GROUP_COUNTS[g] as String, GROUP + g, null));
-            }
-        } else {
-            addBooks(menu, 0, Pages.NAMES.size() - 1);
+        for (var g = 0; g < Pages.GROUPS.size(); g++) {
+            var group = Pages.GROUPS[g] as Array;      // [nazwa, podpis, pierwsza księga, ostatnia]
+            var first = group[2] as Number;
+            var id = first == (group[3] as Number) ? first : GROUP + g;
+            menu.addItem(new WatchUi.MenuItem(group[0] as String, group[1] as String, id, null));
         }
         return [menu, new BookMenuDelegate()];
     }
@@ -40,7 +40,7 @@ module BookMenu {
     function openGroup(g as Number) as Void {
         var group = Pages.GROUPS[g] as Array;
         var menu = new WatchUi.Menu2({:title => group[0] as String});
-        addBooks(menu, group[1] as Number, group[2] as Number);
+        addBooks(menu, group[2] as Number, group[3] as Number);
         WatchUi.pushView(menu, new BookMenuDelegate(), WatchUi.SLIDE_LEFT);
     }
 
@@ -59,23 +59,29 @@ module BookMenu {
 
     //! Rozdziały księgi albo, dla długich ksiąg, przedziały rozdziałów.
     function openBook(book as Number) as Void {
-        var count = Books.CHAPTERS[book] as Number;
-        if (count == 1) {
+        if ((Books.CHAPTERS[book] as Number) == 1) {
             openReader(book, 1, 0);
-        } else if (count <= Pages.RANGE_FROM) {
-            openChapters(book, 1, count);
         } else {
-            var menu = new WatchUi.Menu2({:title => Books.ABBR[book] as String});
-            for (var first = 1; first <= count; first += Pages.RANGE) {
-                var last = first + Pages.RANGE - 1 < count ? first + Pages.RANGE - 1 : count;
-                menu.addItem(new WatchUi.MenuItem((book == psalms() ? "Psalmy " : "Rozdziały ") + first + "–" + last,
-                                                  null, RANGE + first, null));
-            }
-            WatchUi.pushView(menu, new ChapterMenuDelegate(book), WatchUi.SLIDE_LEFT);
+            var view = bookMenu(book);
+            WatchUi.pushView(view[0], view[1], WatchUi.SLIDE_LEFT);
         }
     }
 
-    function openChapters(book as Number, first as Number, last as Number) as Void {
+    function bookMenu(book as Number) as [WatchUi.Menu2, ChapterMenuDelegate] {
+        var count = Books.CHAPTERS[book] as Number;
+        if (count <= Pages.RANGE_FROM) {
+            return chapterMenu(book, 1, count);
+        }
+        var menu = new WatchUi.Menu2({:title => Books.ABBR[book] as String});
+        for (var first = 1; first <= count; first += Pages.RANGE) {
+            var last = first + Pages.RANGE - 1 < count ? first + Pages.RANGE - 1 : count;
+            menu.addItem(new WatchUi.MenuItem((book == psalms() ? "Psalmy " : "Rozdziały ") + first + "–" + last,
+                                              null, RANGE + first, null));
+        }
+        return [menu, new ChapterMenuDelegate(book)];
+    }
+
+    function chapterMenu(book as Number, first as Number, last as Number) as [WatchUi.Menu2, ChapterMenuDelegate] {
         var rows = chapters(book);
         var menu = new WatchUi.Menu2({:title => Books.ABBR[book] as String});
         var word = book == psalms() ? "Psalm " : "Rozdział ";
@@ -83,7 +89,7 @@ module BookMenu {
             var h = heading(rows[n - 1]);
             menu.addItem(new WatchUi.MenuItem(word + n, h.length() > 0 ? h : null, n, null));
         }
-        WatchUi.pushView(menu, new ChapterMenuDelegate(book), WatchUi.SLIDE_LEFT);
+        return [menu, new ChapterMenuDelegate(book)];
     }
 
     //! Numer Księgi Psalmów w tym wariancie albo -1.
@@ -136,7 +142,8 @@ class ChapterMenuDelegate extends WatchUi.Menu2InputDelegate {
             var first = id - BookMenu.RANGE;
             var count = Books.CHAPTERS[_book] as Number;
             var last = first + Pages.RANGE - 1 < count ? first + Pages.RANGE - 1 : count;
-            BookMenu.openChapters(_book, first, last);
+            var view = BookMenu.chapterMenu(_book, first, last);
+            WatchUi.pushView(view[0], view[1], WatchUi.SLIDE_LEFT);
         } else {
             BookMenu.openReader(_book, id, 0);
         }
