@@ -1,0 +1,13 @@
+# zbudowana aplikacja i klucz
+bin/
+*.der
+*.pem
+# pobrane strony i wygenerowane z nich dane (teksty lekcjonarza, tylko do własnego użytku)
+cache/
+resources/data/
+source/Data.mc
+# Python i macOS
+__pycache__/
+.venv/
+.DS_Store
+._*
