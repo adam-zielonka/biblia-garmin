@@ -52,7 +52,7 @@ HEADER_Y0 = 2
 HEADER_SLOTS = [(16, 97), (2, 97), (2, 100), (2, 114)]
 HEADER_GAP = 4                 # odstęp między nagłówkiem a tekstem
 BAR = 5                        # miejsce na pionową kreskę przy tytule sekcji
-BLOCK_LINES = 32               # tyle wierszy zegarek wczytuje naraz
+BLOCK_LINES = 16               # tyle wierszy zegarek wczytuje naraz (ekran mieści ok. 8)
 
 # Znaczniki na początku wiersza (zegarek je odcina i rysuje odpowiedni styl):
 # "^" tytuł rozdziału na czarnym pasku, "@" tytuł sekcji z kreską z lewej,
@@ -354,7 +354,9 @@ module Pages {{
     const RANGE_FROM = {RANGE_FROM};
     const BOOKS = [{", ".join(f"Rez.JsonData.b{i}" for i in range(len(books)))}];
     const CHUNKS = [{", ".join(chunk_ids)}];
-    const CHUNK_BLOCKS = {[len(c) for c in chunks]};
+    // Liczba bloków w paczce: kod znaku minus 256. Napis zajmuje na zegarku dużo mniej
+    // pamięci niż tablica liczb (ok. 13 B na liczbę).
+    const CHUNK_BLOCKS = {json.dumps(''.join(chr(256 + len(c)) for c in chunks), ensure_ascii=False)};
     const BLOCK_SEP = {json.dumps(BLOCK_SEP, ensure_ascii=False)};             // bloki w paczce-napisie
     const BLOCK_LINES = {BLOCK_LINES};
     const LINE_H = {LINE_H};

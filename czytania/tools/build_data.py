@@ -56,7 +56,7 @@ STEP_LINES = 3                 # przesunięcie na jedno naciśnięcie; 3 wiersze
                                # więc każdy wiersz choć raz jest widoczny w całości
 INDENT = 8                     # wcięcie kolejnych wierszy wersu w psalmie
 BAR = 5                        # miejsce na pionową kreskę przy refrenie
-BLOCK_LINES = 32               # tyle wierszy zegarek wczytuje naraz
+BLOCK_LINES = 16               # tyle wierszy zegarek wczytuje naraz (ekran mieści ok. 8)
 
 # Znaczniki na początku wiersza (zegarek je odcina i rysuje odpowiedni styl).
 # Te znaki nie występują w tekstach czytań, a w JSON zajmują po jednym bajcie.
@@ -397,7 +397,9 @@ module Pages {{
     const NAMES_PER_PART = {names_per};
     const TITLES = {json.dumps(titles, ensure_ascii=False)};
     const CHUNKS = [{ids("c", len(chunks))}];
-    const CHUNK_BLOCKS = {[len(c) for c in chunks]};
+    // Liczba bloków w paczce: kod znaku minus 256. Napis zajmuje na zegarku dużo mniej
+    // pamięci niż tablica liczb (ok. 13 B na liczbę).
+    const CHUNK_BLOCKS = {json.dumps(''.join(chr(256 + len(c)) for c in chunks), ensure_ascii=False)};
     const BLOCK_LINES = {BLOCK_LINES};
     const LINE_H = {LINE_H};
     const TEXT_LEFT = {TEXT_LEFT};

@@ -2,4 +2,4 @@
 # tools/build_data.py --testament hi.
 project.manifest = manifest-hi.xml
 base.sourcePath = source;variants/hi/source
-base.resourcePath = variants/hi/resources;variants/hi/resources/data
+base.resourcePath = variants/hi/resources;variants/hi/resources/data;../common/resources

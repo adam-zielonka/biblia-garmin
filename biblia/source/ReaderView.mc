@@ -24,10 +24,11 @@ class ReaderView extends WatchUi.View {
 
     private var _book as Number = 0;
     private var _chapter as Number = 1;
-    private var _rows as Array<String> = [] as Array<String>;   // spis rozdziałów bieżącej księgi
     private var _entry as Array<Number> = [0, 0, 0, 0];         // paczka, blok, wiersze, wiersze nagłówka
     private var _scroll as Number = 0;
     private var _blocks as Dictionary = {};                     // numer bloku w rozdziale -> wiersze
+    //! FONT_TINY z poprawionymi polskimi znakami (common/tools/make_font.py).
+    private var _font as Graphics.FontType = WatchUi.loadResource(Rez.Fonts.Tekst) as WatchUi.FontResource;
 
     function initialize(book as Number, chapter as Number, scroll as Number) {
         View.initialize();
@@ -36,19 +37,18 @@ class ReaderView extends WatchUi.View {
     }
 
     private function open(book as Number, chapter as Number, atEnd as Boolean) as Void {
-        if (book != _book || _rows.size() == 0) {
-            _rows = BookMenu.chapters(book);
-        }
+        _blocks = {};                       // bloki poprzedniego rozdziału zwalniamy od razu
         _book = book;
         _chapter = chapter;
-        var row = _rows[chapter - 1];
+        // Ze spisu rozdziałów bierzemy tylko bieżący wiersz: cały spis długiej
+        // księgi (Psalmy: 150 wierszy) zajmowałby pamięć przez całe czytanie.
+        var row = BookMenu.chapters(book)[chapter - 1] as String;
         _entry = [] as Array<Number>;
         for (var k = 0; k < 4; k++) {
             var i = row.find(";") as Number;
             _entry.add((row.substring(0, i) as String).toNumber() as Number);
             row = row.substring(i + 1, row.length()) as String;
         }
-        _blocks = {};
         _scroll = atEnd ? maxScroll() : 0;
     }
 
@@ -56,7 +56,7 @@ class ReaderView extends WatchUi.View {
         var max = maxScroll();
         if (_scroll < max) {
             _scroll = _scroll + Pages.STEP < max ? _scroll + Pages.STEP : max;
-        } else if (_chapter < _rows.size()) {
+        } else if (_chapter < (Books.CHAPTERS[_book] as Number)) {
             open(_book, _chapter + 1, false);
         } else if (_book + 1 < Books.ABBR.size()) {
             open(_book + 1, 1, false);
@@ -118,26 +118,34 @@ class ReaderView extends WatchUi.View {
         var b = i / Pages.BLOCK_LINES;
         var lines = _blocks[b] as Array?;
         if (lines == null) {
-            lines = loadBlock(b);
-            var keys = _blocks.keys();          // zostaw tylko bloki sąsiadujące z bieżącym
+            // Zostają tylko bloki sąsiadujące z nowym. Zwalniamy resztę przed
+            // wczytaniem paczki, bo na zegarku zabrakło kiedyś na nią pamięci.
+            var keys = _blocks.keys();
             for (var k = 0; k < keys.size(); k++) {
                 var other = keys[k] as Number;
                 if (other < b - 1 || other > b + 1) {
                     _blocks.remove(other);
                 }
             }
+            keys = null;
+            lines = loadBlock(b);
             _blocks[b] = lines;
         }
         var j = i % Pages.BLOCK_LINES;
         return j < lines.size() ? lines[j] as String : "";
     }
 
+    //! Liczba bloków w paczce c. Pages.CHUNK_BLOCKS to napis: kod znaku c minus 256.
+    private function chunkBlocks(c as Number) as Number {
+        return (Pages.CHUNK_BLOCKS.substring(c, c + 1) as String).toCharArray()[0].toNumber() - 256;
+    }
+
     //! Rozdział może zaczynać się w jednej paczce, a kończyć w następnej.
     private function loadBlock(b as Number) as Array {
         var c = _entry[0];
         var k = _entry[1] + b;
-        while (k >= (Pages.CHUNK_BLOCKS[c] as Number)) {
-            k -= Pages.CHUNK_BLOCKS[c] as Number;
+        while (k >= chunkBlocks(c)) {
+            k -= chunkBlocks(c);
             c += 1;
         }
         var text = blockText(WatchUi.loadResource(Pages.CHUNKS[c] as ResourceId), k);
@@ -201,7 +209,7 @@ class ReaderView extends WatchUi.View {
         dc.setColor(FG, FG);
         dc.fillCircle(135, 27, 28);
         dc.setColor(BG, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(135, 18, FONT, _chapter + "/" + _rows.size(),
+        dc.drawText(135, 18, FONT, _chapter + "/" + Books.CHAPTERS[_book],
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.drawText(135, 36, FONT, percent() + "%",
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -238,7 +246,7 @@ class ReaderView extends WatchUi.View {
             dc.fillRectangle(x, y + 3, 2, Pages.LINE_H);   // kolejne wiersze łączą się w jedną kreskę
             x += Pages.BAR;
         }
-        dc.drawText(x, y, FONT, text, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x, y, _font, text, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 

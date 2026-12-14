@@ -105,6 +105,7 @@ Starego Testamentu żadna aplikacja tego nie potrzebuje.
   - `ReaderView.mc`: przewijany rozdział;
   - `BibliaGlance.mc`: podgląd;
   - `Position.mc`: zapamiętane miejsce czytania.
+- `../common/`: czcionka tekstu (wspólna z Czytaniami).
 - `variants/<wariant>/`: nazwa i ikona, a po zbudowaniu dane
   (`resources/data`, `source/Data.mc`).
 - `manifest-<wariant>.xml` i `monkey-<wariant>.jungle`: każdy wariant ma

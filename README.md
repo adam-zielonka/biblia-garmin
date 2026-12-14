@@ -22,7 +22,15 @@ Wspólne dla wszystkich:
   symulatorze szerokości liter. Zegarek tylko go wyświetla.
 - **Zasoby.** Dane są w małych, płaskich zasobach. Widżet ma tylko 64 KB
   pamięci, a zagnieżdżone tablice JSON zajmują na zegarku kilka razy więcej
-  niż plik.
+  niż plik. Długie spisy liczb są zapisane w napisach, bo każda liczba w
+  tablicy zajmuje ok. 13 B. Czytnik trzyma w pamięci tylko bieżący wiersz spisu
+  rozdziałów i najwyżej trzy bloki po 16 wierszy tekstu.
+- **Czcionka.** Systemowa czcionka `FONT_TINY` ma źle narysowane niektóre znaki.
+  Małe „a” jest o piksel wyższe od pozostałych liter. Litery ą, ę, ć, ń, ó, ś,
+  ź, ż mają zbędny piksel nad literą i krzywy kształt, a « i „ zlewają się w
+  plamę. Tekst jest więc pisany poprawioną kopią tej czcionki z katalogu
+  [`common/`](common), zbudowaną przez `common/tools/make_font.py`. Szerokości
+  liter są takie same, więc łamanie wierszy się nie zmienia.
 
 Szczegóły budowania są w README każdej aplikacji.
 

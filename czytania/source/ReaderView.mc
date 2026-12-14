@@ -27,6 +27,8 @@ class ReaderView extends WatchUi.View {
     private var _item as Number;
     private var _scroll as Number = 0;
     private var _blocks as Dictionary = {};   // numer bloku w czytaniu -> wiersze
+    //! FONT_TINY z poprawionymi polskimi znakami (common/tools/make_font.py).
+    private var _font as Graphics.FontType = WatchUi.loadResource(Rez.Fonts.Tekst) as WatchUi.FontResource;
 
     function initialize(items as Array, item as Number) {
         View.initialize();
@@ -93,8 +95,8 @@ class ReaderView extends WatchUi.View {
         var b = i / Pages.BLOCK_LINES;
         var lines = _blocks[b] as Array?;
         if (lines == null) {
-            lines = loadBlock(b);
-            // zostaw tylko bloki sąsiadujące z bieżącym
+            // Zostają tylko bloki sąsiadujące z nowym. Zwalniamy resztę przed
+            // wczytaniem paczki, bo na zegarku zabrakło kiedyś na nią pamięci.
             var keys = _blocks.keys();
             for (var k = 0; k < keys.size(); k++) {
                 var other = keys[k] as Number;
@@ -102,10 +104,17 @@ class ReaderView extends WatchUi.View {
                     _blocks.remove(other);
                 }
             }
+            keys = null;
+            lines = loadBlock(b);
             _blocks[b] = lines;
         }
         var j = i % Pages.BLOCK_LINES;
         return j < lines.size() ? lines[j] as String : "";
+    }
+
+    //! Liczba bloków w paczce c. Pages.CHUNK_BLOCKS to napis: kod znaku c minus 256.
+    private function chunkBlocks(c as Number) as Number {
+        return (Pages.CHUNK_BLOCKS.substring(c, c + 1) as String).toCharArray()[0].toNumber() - 256;
     }
 
     //! Czytanie może zaczynać się w jednej paczce, a kończyć w następnej.
@@ -113,8 +122,8 @@ class ReaderView extends WatchUi.View {
         var item = _items[_item] as Array;
         var c = item[2] as Number;
         var k = (item[3] as Number) + b;
-        while (k >= (Pages.CHUNK_BLOCKS[c] as Number)) {
-            k -= Pages.CHUNK_BLOCKS[c] as Number;
+        while (k >= chunkBlocks(c)) {
+            k -= chunkBlocks(c);
             c += 1;
         }
         var text = (WatchUi.loadResource(Pages.CHUNKS[c] as ResourceId) as Array)[k] as String;
@@ -208,7 +217,7 @@ class ReaderView extends WatchUi.View {
             dc.fillRectangle(left, y + 3, 2, Pages.LINE_H);   // kolejne wiersze łączą się w jedną kreskę
             x += Pages.BAR;
         }
-        dc.drawText(x, y, FONT, text, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x, y, _font, text, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 

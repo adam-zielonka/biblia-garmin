@@ -2,4 +2,4 @@
 # tools/build_data.py --testament nt.
 project.manifest = manifest-nt.xml
 base.sourcePath = source;variants/nt/source
-base.resourcePath = variants/nt/resources;variants/nt/resources/data
+base.resourcePath = variants/nt/resources;variants/nt/resources/data;../common/resources

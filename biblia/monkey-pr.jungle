@@ -2,4 +2,4 @@
 # tools/build_data.py --testament pr.
 project.manifest = manifest-pr.xml
 base.sourcePath = source;variants/pr/source
-base.resourcePath = variants/pr/resources;variants/pr/resources/data
+base.resourcePath = variants/pr/resources;variants/pr/resources/data;../common/resources

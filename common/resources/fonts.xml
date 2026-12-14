@@ -1,0 +1,6 @@
+<!-- Czcionka tekstu czytników: FONT_TINY z poprawionymi polskimi znakami (common/tools/make_font.py). -->
+<resources>
+    <fonts>
+        <font id="Tekst" filename="fonts/tekst.fnt"/>
+    </fonts>
+</resources>

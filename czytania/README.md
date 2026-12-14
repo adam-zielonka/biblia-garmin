@@ -125,7 +125,7 @@ nowe czytania, w obu poleceniach tę samą.
   symulatorze (`tools/fonts/instinct2s.json`).
 - **Zasoby.** Kompilator Connect IQ przyjmuje najwyżej 254 zasoby JSON, a
   widżet ma 64 KB pamięci (podgląd 32 KB). Dlatego:
-  - wiersze są zapisane w blokach po 32 i pakowane po kilka KB;
+  - wiersze są zapisane w blokach po 16 i pakowane po kilka KB;
   - zestaw czytań dnia (tytuły, sygnatury, położenie tekstów) jest jednym
     napisem, który zegarek rozkłada dopiero dla wybranego dnia. Zagnieżdżone
     tablice JSON zajmowały na zegarku kilka razy więcej pamięci niż plik i
@@ -148,6 +148,7 @@ nowe czytania, w obu poleceniach tę samą.
   - `kalendarz.py`: nazwy dni;
   - `build_data.py`: budowanie danych;
   - `fonts/instinct2s.json`: szerokości liter.
+- `../common/`: czcionka tekstu (wspólna z Biblią).
 - `resources/`: ikona i nazwa. Wygenerowane dane trafiają do `resources/data/`.
 
 ## Licencja i prawa do tekstów
